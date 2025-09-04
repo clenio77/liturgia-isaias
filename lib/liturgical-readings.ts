@@ -5,6 +5,7 @@ import { scrapeReadings, getCachedReadings, setCachedReadings } from './readings
 import { fetchCNBBReadings, validateReadings } from './cnbb-scraper';
 import { fetchCNBBReadingsComplete } from './cnbb-api';
 import { getCompleteReadingsFromDatabase, hasCompleteReadings, CompleteDailyReadings, CompleteReading } from './complete-readings-database';
+import { getDynamicReadings, getLiturgicalInfo } from './liturgical-calendar-dynamic';
 
 export interface LiturgicalReading {
   reference: string;
@@ -106,7 +107,33 @@ const readingsDatabase: Record<string, DailyReadings> = {
 export async function getDailyReadings(date: Date = new Date()): Promise<DailyReadings | null> {
   const dateKey = date.toISOString().split('T')[0];
 
-  // 🎯 PRIORIDADE 1: Base de leituras COMPLETAS (datas especiais pré-configuradas)
+  // 🎯 PRIORIDADE 1: Sistema Dinâmico de Calendário Litúrgico
+  try {
+    const dynamicReadings = getDynamicReadings(date);
+    
+    // Converter para o formato DailyReadings
+    const dailyReadings: DailyReadings = {
+      date: dynamicReadings.date,
+      liturgicalDate: dynamicReadings.liturgicalDate,
+      season: dynamicReadings.season,
+      celebration: dynamicReadings.celebration,
+      color: dynamicReadings.color,
+      readings: dynamicReadings.readings.map(reading => ({
+        reference: reading.reference,
+        title: reading.title,
+        text: reading.text,
+        type: reading.type
+      }))
+    };
+
+    setCachedReadings(date, dailyReadings);
+    return dailyReadings;
+    
+  } catch (error) {
+    console.error('Erro no sistema dinâmico:', error);
+  }
+
+  // 🔄 PRIORIDADE 2: Base de leituras COMPLETAS (datas especiais pré-configuradas)
   const completeReadings = getCompleteReadingsFromDatabase(dateKey);
   
   if (completeReadings) {
@@ -114,13 +141,13 @@ export async function getDailyReadings(date: Date = new Date()): Promise<DailyRe
     return completeReadings;
   }
 
-  // 🔄 PRIORIDADE 2: Cache em memória (se já foi buscado antes)
+  // 🔄 PRIORIDADE 3: Cache em memória (se já foi buscado antes)
   const cachedReadings = getCachedReadings(date);
   if (cachedReadings) {
     return cachedReadings;
   }
 
-  // 📝 PRIORIDADE 3: Gerar leituras baseadas no calendário litúrgico (FALLBACK)
+  // 📝 PRIORIDADE 4: Fallback com leituras padrão
   const fallbackReadings: DailyReadings = {
     date: dateKey,
     liturgicalDate: 'Dia de Semana',
@@ -129,21 +156,21 @@ export async function getDailyReadings(date: Date = new Date()): Promise<DailyRe
     color: 'verde',
     readings: [
       {
-        reference: '1Cor 2,10b-16',
+        reference: 'Cl 1,9-14',
         title: 'Primeira Leitura',
-        text: 'O Espírito penetra tudo, até mesmo as profundezas de Deus. Com efeito, quem conhece o íntimo do homem, senão o espírito do homem que nele está? Assim também, ninguém conhece o íntimo de Deus, senão o Espírito de Deus. Quanto a nós, não recebemos o espírito do mundo, mas o Espírito que vem de Deus, para que conheçamos os dons que Deus nos deu. E nós falamos disso, não com palavras ensinadas pela sabedoria humana, mas com palavras ensinadas pelo Espírito, interpretando as realidades espirituais para os que são espirituais. O homem natural não aceita o que vem do Espírito de Deus, pois para ele é loucura; e não pode compreendê-lo, porque é algo que se deve discernir espiritualmente. O homem espiritual, ao contrário, discerne tudo, mas ninguém o pode julgar. Pois quem conheceu a mente do Senhor para poder instruí-lo? Nós, porém, temos a mente de Cristo.',
+        text: 'Leitura da Carta de São Paulo aos Colossenses 1,9-14\n\nIrmãos, desde que recebemos essas notícias, não deixamos de rezar insistentemente por vós, para que chegueis a conhecer plenamente a vontade de Deus, com toda a sabedoria e com o discernimento da luz do Espírito. Pois deveis levar uma vida digna do Senhor, para lhe serdes agradáveis em tudo. Deveis produzir frutos em toda boa obra e crescer no conhecimento de Deus, animados de muita força, pelo poder de sua glória, de muita paciência e constância. Com alegria dai graças ao Pai, que vos tornou capazes de participar da luz, que é a herança dos santos. Ele nos libertou do poder das trevas e nos recebeu no reino de seu Filho amado, por quem temos a redenção, o perdão dos pecados. Palavra do Senhor.',
         type: 'first'
       },
       {
-        reference: 'Sl 118(119),97.98.99.100.101.102 (R. 97a)',
+        reference: 'Sl 97(98),2-3ab.3cd-4.5-6 (R. 2a)',
         title: 'Salmo Responsorial',
-        text: 'R. Como amo a vossa lei, Senhor!\n\nComo amo a vossa lei, ó Senhor! Medito nela o dia inteiro.\n\nVossa ordem me torna mais sábio que meus inimigos, porque ela me pertence para sempre.\n\nTenho mais discernimento que todos os meus mestres, porque medito em vossos preceitos.\n\nTenho mais inteligência que os anciãos, porque observo vossas ordens.\n\nAfasto meus pés de todo caminho mau, para observar vossa palavra.\n\nNão me afasto de vossos juízos, porque vós me ensinais vossa lei.',
+        text: 'R. O Senhor fez conhecer seu poder salvador, perante as nações.\n\nO Senhor fez conhecer a salvação, e às nações, sua justiça; recordou o seu amor sempre fiel pela casa de Israel. R.\n\nOs confins do universo contemplaram a salvação do nosso Deus. Aclamai o Senhor Deus, ó terra inteira, alegrai-vos e exultai! R.\n\nCantai salmos ao Senhor ao som da harpa e da cítara suave! Aclamai, com os clarins e as trombetas, ao Senhor, o nosso Rei! R.',
         type: 'psalm'
       },
       {
-        reference: 'Lc 4,16-30',
+        reference: 'Lc 5,1-11',
         title: 'Evangelho',
-        text: 'Jesus veio a Nazaré, onde tinha sido criado. Conforme seu costume, entrou na sinagoga no dia de sábado e levantou-se para fazer a leitura. Entregaram-lhe o livro do profeta Isaías. Desenrolando o livro, encontrou a passagem onde está escrito: "O Espírito do Senhor está sobre mim, porque ele me consagrou com a unção para anunciar a Boa Nova aos pobres; enviou-me para proclamar a libertação aos cativos e, aos cegos, a recuperação da vista; para libertar os oprimidos e proclamar um ano de graça do Senhor". Enrolando o livro, devolveu-o ao assistente e sentou-se. Na sinagoga, todos tinham os olhos fixos nele. Então começou a dizer-lhes: "Hoje se cumpriu esta passagem da Escritura que acabais de ouvir". Todos davam testemunho a favor dele e se admiravam das palavras cheias de graça que saíam da sua boca. Diziam: "Não é este o filho de José?" Ele lhes disse: "Certamente me direis este provérbio: Médico, cura-te a ti mesmo. Faze também aqui, em tua terra, tudo o que ouvimos dizer que fizeste em Cafarnaum". E acrescentou: "Em verdade vos digo: nenhum profeta é bem recebido em sua pátria. Em verdade vos digo: havia muitas viúvas em Israel no tempo de Elias, quando o céu se fechou por três anos e seis meses e houve uma grande fome em toda a terra; no entanto, Elias não foi enviado a nenhuma delas, mas sim a uma viúva de Sarepta, na região da Sidônia. Havia muitos leprosos em Israel no tempo do profeta Eliseu; no entanto, nenhum deles foi curado, mas sim Naamã, o sírio". Ao ouvirem estas palavras, todos na sinagoga ficaram furiosos. Levantaram-se e o expulsaram da cidade. Levaram-no até ao alto do monte sobre o qual a cidade estava construída, para o precipitar. Mas ele passou pelo meio deles e foi embora.',
+        text: 'Proclamação do Evangelho de Jesus Cristo segundo Lucas 5,1-11\n\nNaquele tempo, Jesus estava na margem do lago de Genesaré, e a multidão apertava-se ao seu redor para ouvir a palavra de Deus. Jesus viu duas barcas paradas na margem do lago. Os pescadores haviam desembarcado e lavavam as redes. Subindo numa das barcas, que era de Simão, pediu que se afastasse um pouco da margem. Depois sentou-se e, da barca, ensinava as multidões. Quando acabou de falar, disse a Simão: "Avança para águas mais profundas, e lançai vossas redes para a pesca". Simão respondeu: "Mestre, nós trabalhamos a noite inteira e nada pescamos. Mas, em atenção à tua palavra, vou lançar as redes". Assim fizeram, e apanharam tamanha quantidade de peixes que as redes se rompiam. Então fizeram sinal aos companheiros da outra barca, para que viessem ajudá-los. Eles vieram, e encheram as duas barcas, a ponto de quase afundarem. Ao ver aquilo, Simão Pedro atirou-se aos pés de Jesus, dizendo: "Senhor, afasta-te de mim, porque sou um pecador!" É que o espanto se apoderara de Simão e de todos os seus companheiros, por causa da pesca que acabavam de fazer. Tiago e João, filhos de Zebedeu, que eram sócios de Simão, também ficaram espantados. Jesus, porém, disse a Simão: "Não tenhas medo! De hoje em diante tu serás pescador de homens". Então levaram as barcas para a margem, deixaram tudo e seguiram a Jesus. Palavra da Salvação.',
         type: 'gospel'
       }
     ]

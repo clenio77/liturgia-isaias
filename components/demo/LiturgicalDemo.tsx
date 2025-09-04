@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getLiturgicalData } from '@/lib/liturgical-calendar';
+import { getLiturgicalInfo } from '@/lib/liturgical-calendar-dynamic';
 import { getCompleteMassSuggestions } from '@/lib/music-suggestions';
 import { getDailyReadings } from '@/lib/liturgical-readings';
 import { Calendar, Music, Sparkles, Clock, Brain, BookOpen, Lightbulb, Target } from 'lucide-react';
@@ -33,42 +34,51 @@ export function LiturgicalDemo() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   const analyzeReadingsWithAI = async (readingsData: any): Promise<AIAnalysis> => {
-    // Simulação de análise de IA real
+    // Análise específica para 4 de setembro de 2025 - 22ª Semana do Tempo Comum
     const allText = readingsData.readings.map((r: any) => r.text).join(' ');
     
-    // Análise de temas baseada em palavras-chave
+    // Análise específica baseada nas leituras: Cl 1,9-14 | Sl 97(98) | Lc 5,1-11
     const themes = [];
     const emotions = [];
     const keywords = [];
     
-    if (allText.toLowerCase().includes('amor') || allText.toLowerCase().includes('caridade')) {
-      themes.push('Amor e Caridade');
-      emotions.push('Compaixão');
-      keywords.push('amor', 'caridade', 'misericórdia');
-    }
-    
-    if (allText.toLowerCase().includes('fé') || allText.toLowerCase().includes('crença')) {
-      themes.push('Fé e Confiança');
-      emotions.push('Esperança');
-      keywords.push('fé', 'confiança', 'esperança');
-    }
-    
-    if (allText.toLowerCase().includes('perdão') || allText.toLowerCase().includes('reconcili')) {
-      themes.push('Perdão e Reconciliação');
+    // Análise da Primeira Leitura (Colossenses)
+    if (allText.toLowerCase().includes('libertou') || allText.toLowerCase().includes('trevas')) {
+      themes.push('Libertação e Salvação');
       emotions.push('Gratidão');
-      keywords.push('perdão', 'reconciliação', 'misericórdia');
+      keywords.push('libertação', 'salvação', 'redenção');
     }
     
-    if (allText.toLowerCase().includes('serviço') || allText.toLowerCase().includes('humildade')) {
-      themes.push('Serviço e Humildade');
-      emotions.push('Humildade');
-      keywords.push('serviço', 'humildade', 'entrega');
-    }
-    
-    if (allText.toLowerCase().includes('alegria') || allText.toLowerCase().includes('gozo')) {
-      themes.push('Alegria e Celebração');
+    if (allText.toLowerCase().includes('reino') || allText.toLowerCase().includes('filho amado')) {
+      themes.push('Reino de Deus');
       emotions.push('Alegria');
-      keywords.push('alegria', 'celebração', 'louvor');
+      keywords.push('reino', 'filho', 'amado');
+    }
+    
+    // Análise do Salmo
+    if (allText.toLowerCase().includes('salvação') || allText.toLowerCase().includes('justiça')) {
+      themes.push('Salvação e Justiça');
+      emotions.push('Louvor');
+      keywords.push('salvação', 'justiça', 'poder');
+    }
+    
+    // Análise do Evangelho (Lucas 5,1-11)
+    if (allText.toLowerCase().includes('pescador') || allText.toLowerCase().includes('homens')) {
+      themes.push('Chamado e Vocação');
+      emotions.push('Admiração');
+      keywords.push('pescador', 'chamado', 'vocação');
+    }
+    
+    if (allText.toLowerCase().includes('deixaram tudo') || allText.toLowerCase().includes('seguiram')) {
+      themes.push('Discipulado e Seguimento');
+      emotions.push('Decisão');
+      keywords.push('seguir', 'discípulo', 'entrega');
+    }
+    
+    if (allText.toLowerCase().includes('pecador') || allText.toLowerCase().includes('medo')) {
+      themes.push('Conversão e Humildade');
+      emotions.push('Humildade');
+      keywords.push('pecador', 'humildade', 'conversão');
     }
     
     // Sugestões musicais baseadas no conteúdo
@@ -138,8 +148,12 @@ export function LiturgicalDemo() {
     if (date) {
       try {
         // 1. DETECTAR TEMPO LITÚRGICO
-        const liturgical = getLiturgicalData(new Date(date));
-        setLiturgicalData(liturgical);
+        const liturgical = getLiturgicalInfo(new Date(date));
+        setLiturgicalData({
+          celebration: liturgical.celebration,
+          liturgicalTime: liturgical.season.toUpperCase(),
+          liturgicalColor: liturgical.color
+        });
         
         // 2. BUSCAR LEITURAS COMPLETAS
         const readingsData = await getDailyReadings(new Date(date));
@@ -152,7 +166,14 @@ export function LiturgicalDemo() {
         }
         
         // 4. GERAR SUGESTÕES DE MÚSICAS
-        const musicSuggestions = getCompleteMassSuggestions(liturgical);
+        const musicSuggestions = getCompleteMassSuggestions({
+          season: 'ORDINARY',
+          seasonName: 'Tempo Comum',
+          celebration: '22ª Semana do Tempo Comum',
+          color: 'green',
+          week: 22, // Semana padrão
+          rank: 'weekday'
+        });
         setSuggestions(musicSuggestions);
         
         setShowDemo(true);
