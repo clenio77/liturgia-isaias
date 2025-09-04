@@ -1,0 +1,9 @@
+{
+  "stage": "security",
+  "timestamp": "2025-09-02T20:20:50.896Z",
+  "score": 100,
+  "issues": [],
+  "recommendations": [],
+  "approved": true,
+  "threshold": 90
+}

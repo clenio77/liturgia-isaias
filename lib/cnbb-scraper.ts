@@ -112,11 +112,11 @@ function parseCNBBHTML(html: string, date: Date): DailyReadings | null {
     const readingPatterns = {
       first: [
         // Padrões mais específicos para primeira leitura
-        /primeira\s+leitura[^>]*?>([\s\S]*?)(?=segunda\s+leitura|salmo\s+responsorial|evangelho|<\/(?:div|section|article)>)/i,
-        /1[aª]?\s*leitura[^>]*?>([\s\S]*?)(?=2[aª]?\s*leitura|salmo|evangelho|<\/(?:div|section|article)>)/i,
         /<(?:div|section|article)[^>]*?class="[^"]*primeira[^"]*leitura[^"]*"[^>]*?>([\s\S]*?)<\/(?:div|section|article)>/i,
         /<(?:div|section|article)[^>]*?id="[^"]*primeira[^"]*leitura[^"]*"[^>]*?>([\s\S]*?)<\/(?:div|section|article)>/i,
-        /leitura[^>]*?1[^>]*?>([\s\S]*?)(?=leitura[^>]*?2|salmo|evangelho|<\/(?:div|section|article)>)/i
+        /primeira\s+leitura[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:segunda\s+leitura|salmo\s+responsorial|evangelho)|<\/(?:body|html)>|$)/i,
+        /1[aª]?\s*leitura[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:2[aª]?\s*leitura|salmo|evangelho)|<\/(?:body|html)>|$)/i,
+        /leitura[^>]*?1[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:leitura[^>]*?2|salmo|evangelho)|<\/(?:body|html)>|$)/i
       ],
       psalm: [
         // Padrões para salmo responsorial
@@ -136,10 +136,10 @@ function parseCNBBHTML(html: string, date: Date): DailyReadings | null {
       ],
       gospel: [
         // Padrões para evangelho
-        /evangelho[^>]*?>([\s\S]*?)(?=<\/(?:div|section|article|body|html)>|$)/i,
         /<(?:div|section|article)[^>]*?class="[^"]*evangelho[^"]*"[^>]*?>([\s\S]*?)<\/(?:div|section|article)>/i,
         /<(?:div|section|article)[^>]*?id="[^"]*evangelho[^"]*"[^>]*?>([\s\S]*?)<\/(?:div|section|article)>/i,
-        /gospel[^>]*?>([\s\S]*?)(?=<\/(?:div|section|article)>|$)/i
+        /evangelho[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:oração|comunhão|final)|<\/(?:body|html)>|$)/i,
+        /gospel[^>]*?>([\s\S]*?)(?=<h[1-6]|<\/(?:body|html)>|$)/i
       ],
       acclamation: [
         // Padrões para aclamação ao evangelho

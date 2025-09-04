@@ -4,29 +4,43 @@ import { getDatabase, addMusicToDatabase } from '@/lib/database';
 // GET - Listar todas as músicas ou buscar
 export async function GET(request: NextRequest) {
   try {
+    console.log('🔍 Iniciando busca de músicas...');
+    
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');
     const category = searchParams.get('category');
     const season = searchParams.get('season');
     
+    console.log('📋 Parâmetros:', { query, category, season });
+    
     const db = getDatabase();
+    console.log('✅ Banco obtido com sucesso');
+    
     let musics;
     
     if (query) {
+      console.log('🔍 Buscando por query:', query);
       musics = db.searchMusics(query);
     } else if (category) {
+      console.log('📂 Buscando por categoria:', category);
       musics = db.getMusicsByCategory(category);
     } else if (season) {
+      console.log('🌱 Buscando por temporada:', season);
       musics = db.getMusicsBySeason(season);
     } else {
+      console.log('📋 Buscando todas as músicas');
       musics = db.getAllMusics();
     }
+    
+    console.log(`🎵 Encontradas ${musics.length} músicas`);
     
     // Converter tags de string JSON para array
     const processedMusics = musics.map(music => ({
       ...music,
       tags: JSON.parse(music.tags || '[]')
     }));
+    
+    console.log('✅ Processamento concluído');
     
     return NextResponse.json({
       success: true,
@@ -35,9 +49,13 @@ export async function GET(request: NextRequest) {
     });
     
   } catch (error) {
-    console.error('Erro ao buscar músicas:', error);
+    console.error('❌ Erro ao buscar músicas:', error);
     return NextResponse.json(
-      { success: false, error: 'Erro interno do servidor' },
+      { 
+        success: false, 
+        error: 'Erro interno do servidor',
+        details: error instanceof Error ? error.message : 'Erro desconhecido'
+      },
       { status: 500 }
     );
   }

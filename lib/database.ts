@@ -193,12 +193,12 @@ class MusicDatabase {
   }
   
   getAllMusics(): MusicRecord[] {
-    const stmt = this.db.prepare('SELECT * FROM musics WHERE status = "active" ORDER BY title');
+    const stmt = this.db.prepare("SELECT * FROM musics WHERE status IN ('active', 'pending') ORDER BY title");
     return stmt.all() as MusicRecord[];
   }
   
   getMusicsByCategory(category: string): MusicRecord[] {
-    const stmt = this.db.prepare('SELECT * FROM musics WHERE category = ? AND status = "active" ORDER BY title');
+    const stmt = this.db.prepare("SELECT * FROM musics WHERE category = ? AND status = 'active' ORDER BY title");
     return stmt.all(category) as MusicRecord[];
   }
   
@@ -389,6 +389,18 @@ export function getDatabase(): MusicDatabase {
     dbInstance = new MusicDatabase();
   }
   return dbInstance;
+}
+
+// Função para verificar se o banco está funcionando
+export function testDatabase(): boolean {
+  try {
+    const db = getDatabase();
+    const musics = db.getAllMusics();
+    return musics.length > 0;
+  } catch (error) {
+    console.error('Erro ao testar banco:', error);
+    return false;
+  }
 }
 
 // Funções de conveniência

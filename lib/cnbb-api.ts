@@ -243,22 +243,24 @@ function separateReferenceAndText(content: string): { reference: string; text: s
 // Padrões para primeira leitura
 function getFirstReadingPatterns(): RegExp[] {
   return [
-    /<div[^>]*class="[^"]*primeira[^"]*leitura[^"]*"[^>]*>(.*?)<\/div>/is,
-    /<section[^>]*class="[^"]*leitura[^"]*1[^"]*"[^>]*>(.*?)<\/section>/is,
-    /primeira\s+leitura[^>]*>(.*?)(?=segunda\s+leitura|salmo\s+responsorial|evangelho)/is,
-    /<h[23][^>]*>primeira\s+leitura<\/h[23]>(.*?)(?=<h[23]|$)/is,
-    /1[aª]?\s*leitura[^>]*>(.*?)(?=2[aª]?\s*leitura|salmo|evangelho)/is
+    /<div[^>]*class="[^"]*primeira[^"]*leitura[^"]*"[^>]*>([\s\S]*?)<\/div>/is,
+    /<section[^>]*class="[^"]*leitura[^"]*1[^"]*"[^>]*>([\s\S]*?)<\/section>/is,
+    /<article[^>]*class="[^"]*primeira[^"]*leitura[^"]*"[^>]*>([\s\S]*?)<\/article>/is,
+    /primeira\s+leitura[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:segunda\s+leitura|salmo\s+responsorial|evangelho)|<\/(?:body|html)>|$)/is,
+    /<h[23][^>]*>primeira\s+leitura<\/h[23]>([\s\S]*?)(?=<h[1-6]|<\/(?:body|html)>|$)/is,
+    /1[aª]?\s*leitura[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:2[aª]?\s*leitura|salmo|evangelho)|<\/(?:body|html)>|$)/is
   ];
 }
 
 // Padrões para salmo
 function getPsalmPatterns(): RegExp[] {
   return [
-    /<div[^>]*class="[^"]*salmo[^"]*"[^>]*>(.*?)<\/div>/is,
-    /<section[^>]*class="[^"]*responsorial[^"]*"[^>]*>(.*?)<\/section>/is,
-    /salmo\s+responsorial[^>]*>(.*?)(?=segunda\s+leitura|evangelho|aclamação)/is,
-    /<h[23][^>]*>salmo\s+responsorial<\/h[23]>(.*?)(?=<h[23]|$)/is,
-    /responsorial[^>]*>(.*?)(?=segunda\s+leitura|evangelho)/is
+    /<div[^>]*class="[^"]*salmo[^"]*"[^>]*>([\s\S]*?)<\/div>/is,
+    /<section[^>]*class="[^"]*responsorial[^"]*"[^>]*>([\s\S]*?)<\/section>/is,
+    /<article[^>]*class="[^"]*salmo[^"]*"[^>]*>([\s\S]*?)<\/article>/is,
+    /salmo\s+responsorial[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:segunda\s+leitura|evangelho|aclamação)|<\/(?:body|html)>|$)/is,
+    /<h[23][^>]*>salmo\s+responsorial<\/h[23]>([\s\S]*?)(?=<h[1-6]|<\/(?:body|html)>|$)/is,
+    /responsorial[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:segunda\s+leitura|evangelho)|<\/(?:body|html)>|$)/is
   ];
 }
 
@@ -276,11 +278,12 @@ function getSecondReadingPatterns(): RegExp[] {
 // Padrões para evangelho
 function getGospelPatterns(): RegExp[] {
   return [
-    /<div[^>]*class="[^"]*evangelho[^"]*"[^>]*>(.*?)<\/div>/is,
-    /<section[^>]*class="[^"]*gospel[^"]*"[^>]*>(.*?)<\/section>/is,
-    /evangelho[^>]*>(.*?)(?=<\/(?:div|section|article|body)>|$)/is,
-    /<h[23][^>]*>evangelho<\/h[23]>(.*?)(?=<h[23]|$)/is,
-    /gospel[^>]*>(.*?)(?=<\/(?:div|section|article)>|$)/is
+    /<div[^>]*class="[^"]*evangelho[^"]*"[^>]*>([\s\S]*?)<\/div>/is,
+    /<section[^>]*class="[^"]*gospel[^"]*"[^>]*>([\s\S]*?)<\/section>/is,
+    /<article[^>]*class="[^"]*evangelho[^"]*"[^>]*>([\s\S]*?)<\/article>/is,
+    /evangelho[^>]*?>([\s\S]*?)(?=<h[1-6][^>]*>(?:oração|comunhão|final)|<\/(?:body|html)>|$)/is,
+    /<h[23][^>]*>evangelho<\/h[23]>([\s\S]*?)(?=<h[1-6]|<\/(?:body|html)>|$)/is,
+    /gospel[^>]*?>([\s\S]*?)(?=<h[1-6]|<\/(?:body|html)>|$)/is
   ];
 }
 

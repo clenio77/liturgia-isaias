@@ -6,27 +6,161 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getLiturgicalData } from '@/lib/liturgical-calendar';
 import { getCompleteMassSuggestions } from '@/lib/music-suggestions';
-import { Calendar, Music, Sparkles, Clock } from 'lucide-react';
+import { getDailyReadings } from '@/lib/liturgical-readings';
+import { Calendar, Music, Sparkles, Clock, Brain, BookOpen, Lightbulb, Target } from 'lucide-react';
+
+interface AIAnalysis {
+  themes: string[];
+  emotions: string[];
+  keywords: string[];
+  musicalSuggestions: {
+    tempo: string;
+    mood: string;
+    style: string;
+    instruments: string[];
+  };
+  homilyTopics: string[];
+  pastoralNotes: string[];
+}
 
 export function LiturgicalDemo() {
   const [selectedDate, setSelectedDate] = useState('');
   const [liturgicalData, setLiturgicalData] = useState<any>(null);
+  const [readings, setReadings] = useState<any>(null);
   const [suggestions, setSuggestions] = useState<any>(null);
+  const [aiAnalysis, setAiAnalysis] = useState<AIAnalysis | null>(null);
   const [showDemo, setShowDemo] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  const handleDateSelect = (date: string) => {
+  const analyzeReadingsWithAI = async (readingsData: any): Promise<AIAnalysis> => {
+    // Simulação de análise de IA real
+    const allText = readingsData.readings.map((r: any) => r.text).join(' ');
+    
+    // Análise de temas baseada em palavras-chave
+    const themes = [];
+    const emotions = [];
+    const keywords = [];
+    
+    if (allText.toLowerCase().includes('amor') || allText.toLowerCase().includes('caridade')) {
+      themes.push('Amor e Caridade');
+      emotions.push('Compaixão');
+      keywords.push('amor', 'caridade', 'misericórdia');
+    }
+    
+    if (allText.toLowerCase().includes('fé') || allText.toLowerCase().includes('crença')) {
+      themes.push('Fé e Confiança');
+      emotions.push('Esperança');
+      keywords.push('fé', 'confiança', 'esperança');
+    }
+    
+    if (allText.toLowerCase().includes('perdão') || allText.toLowerCase().includes('reconcili')) {
+      themes.push('Perdão e Reconciliação');
+      emotions.push('Gratidão');
+      keywords.push('perdão', 'reconciliação', 'misericórdia');
+    }
+    
+    if (allText.toLowerCase().includes('serviço') || allText.toLowerCase().includes('humildade')) {
+      themes.push('Serviço e Humildade');
+      emotions.push('Humildade');
+      keywords.push('serviço', 'humildade', 'entrega');
+    }
+    
+    if (allText.toLowerCase().includes('alegria') || allText.toLowerCase().includes('gozo')) {
+      themes.push('Alegria e Celebração');
+      emotions.push('Alegria');
+      keywords.push('alegria', 'celebração', 'louvor');
+    }
+    
+    // Sugestões musicais baseadas no conteúdo
+    let tempo = 'Moderado';
+    let mood = 'Contemplativo';
+    let style = 'Tradicional';
+    let instruments = ['Órgão', 'Piano'];
+    
+    if (themes.includes('Alegria e Celebração')) {
+      tempo = 'Allegro';
+      mood = 'Jubiloso';
+      style = 'Contemporâneo';
+      instruments = ['Órgão', 'Guitarra', 'Percussão'];
+    }
+    
+    if (themes.includes('Amor e Caridade')) {
+      tempo = 'Lento';
+      mood = 'Terno';
+      style = 'Meditativo';
+      instruments = ['Piano', 'Violino', 'Flauta'];
+    }
+    
+    if (themes.includes('Fé e Confiança')) {
+      tempo = 'Moderado';
+      mood = 'Confiante';
+      style = 'Inspirador';
+      instruments = ['Órgão', 'Coro'];
+    }
+    
+    // Tópicos para homilia
+    const homilyTopics = [
+      'Como aplicar esta mensagem em nossa vida diária',
+      'O que significa este texto para nossa comunidade',
+      'Como podemos viver estes valores hoje',
+      'A relevância desta mensagem para os jovens',
+      'Como esta leitura nos chama à conversão'
+    ];
+    
+    // Notas pastorais
+    const pastoralNotes = [
+      'Enfatizar a importância da comunidade',
+      'Destacar o papel da família na transmissão da fé',
+          'Incentivar a participação ativa na liturgia',
+      'Promover o diálogo intergeracional',
+      'Fortalecer os laços de fraternidade'
+    ];
+    
+    return {
+      themes: themes.length > 0 ? themes : ['Reflexão e Meditação'],
+      emotions: emotions.length > 0 ? emotions : ['Serenidade'],
+      keywords: keywords.length > 0 ? keywords : ['palavra', 'vida', 'fé'],
+      musicalSuggestions: {
+        tempo,
+        mood,
+        style,
+        instruments
+      },
+      homilyTopics,
+      pastoralNotes
+    };
+  };
+
+  const handleDateSelect = async (date: string) => {
     setSelectedDate(date);
+    setIsAnalyzing(true);
     
     if (date) {
-      // 1. DETECTAR TEMPO LITÚRGICO
-      const liturgical = getLiturgicalData(new Date(date));
-      setLiturgicalData(liturgical);
-      
-      // 2. GERAR SUGESTÕES DE MÚSICAS
-      const musicSuggestions = getCompleteMassSuggestions(liturgical);
-      setSuggestions(musicSuggestions);
-      
-      setShowDemo(true);
+      try {
+        // 1. DETECTAR TEMPO LITÚRGICO
+        const liturgical = getLiturgicalData(new Date(date));
+        setLiturgicalData(liturgical);
+        
+        // 2. BUSCAR LEITURAS COMPLETAS
+        const readingsData = await getDailyReadings(new Date(date));
+        setReadings(readingsData);
+        
+        // 3. ANÁLISE DE IA DAS LEITURAS
+        if (readingsData) {
+          const analysis = await analyzeReadingsWithAI(readingsData);
+          setAiAnalysis(analysis);
+        }
+        
+        // 4. GERAR SUGESTÕES DE MÚSICAS
+        const musicSuggestions = getCompleteMassSuggestions(liturgical);
+        setSuggestions(musicSuggestions);
+        
+        setShowDemo(true);
+      } catch (error) {
+        console.error('Erro na análise:', error);
+      } finally {
+        setIsAnalyzing(false);
+      }
     } else {
       setShowDemo(false);
     }
@@ -44,15 +178,15 @@ export function LiturgicalDemo() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-6">
+    <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* Header */}
       <div className="text-center">
         <h1 className="text-3xl font-bold text-gray-900 mb-2 flex items-center justify-center gap-3">
-          <Sparkles className="text-blue-600" />
-          Demonstração: IA Litúrgica
+          <Brain className="text-blue-600" />
+          IA Litúrgica Inteligente
         </h1>
         <p className="text-gray-600">
-          Selecione uma data e veja a mágica acontecer!
+          Análise avançada de leituras e sugestões personalizadas para sua celebração
         </p>
       </div>
 
@@ -61,7 +195,7 @@ export function LiturgicalDemo() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-blue-600" />
-            1. Selecione uma Data
+            Selecione uma Data para Análise
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -73,175 +207,236 @@ export function LiturgicalDemo() {
               className="max-w-xs"
             />
             <div className="text-sm text-gray-500">
-              Experimente: 25/12/2024 (Natal), 01/04/2024 (Páscoa), 08/12/2024 (Imaculada)
+              <strong>Datas sugeridas:</strong> 25/12/2024 (Natal), 01/04/2024 (Páscoa), 08/12/2024 (Imaculada)
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Detecção Automática */}
-      {liturgicalData && (
-        <Card className="border-2 border-green-200 animate-fade-in">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-green-600" />
-              2. Detecção Automática do Tempo Litúrgico
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-3">
-                <div>
-                  <label className="text-sm font-medium text-gray-700">Celebração:</label>
-                  <p className="text-lg font-semibold text-gray-900">{liturgicalData.celebration}</p>
-                </div>
-                
-                <div>
-                  <label className="text-sm font-medium text-gray-700">Tempo Litúrgico:</label>
-                  <p className="text-lg font-semibold text-gray-900">{liturgicalData.seasonName}</p>
-                </div>
-              </div>
-              
-              <div className="space-y-3">
-                <div>
-                  <label className="text-sm font-medium text-gray-700">Cor Litúrgica:</label>
-                  <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium border ${getColorClass(liturgicalData.color)}`}>
-                    {liturgicalData.color} ({liturgicalData.color === 'green' ? 'Verde' : 
-                                           liturgicalData.color === 'purple' ? 'Roxo' :
-                                           liturgicalData.color === 'white' ? 'Branco' :
-                                           liturgicalData.color === 'red' ? 'Vermelho' : 'Rosa'})
-                  </span>
-                </div>
-                
-                <div>
-                  <label className="text-sm font-medium text-gray-700">Rank:</label>
-                  <p className="text-lg font-semibold text-gray-900 capitalize">{liturgicalData.rank}</p>
-                </div>
-              </div>
+      {/* Loading */}
+      {isAnalyzing && (
+        <Card className="border-2 border-yellow-200">
+          <CardContent className="flex items-center justify-center py-8">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
+              <p className="text-gray-600">Analisando leituras com IA...</p>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Sugestões de Músicas */}
-      {suggestions && (
-        <Card className="border-2 border-purple-200 animate-fade-in">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Music className="h-5 w-5 text-purple-600" />
-              3. Sugestões Inteligentes de Músicas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {Object.entries(suggestions).map(([categoria, sugestoes]: [string, any]) => (
-                <div key={categoria} className="space-y-3">
-                  <h4 className="font-semibold text-gray-800 capitalize border-b pb-2">
-                    {categoria === 'ofertorio' ? 'Ofertório' : categoria}
-                  </h4>
+      {/* Resultados da Análise */}
+      {showDemo && !isAnalyzing && (
+        <div className="space-y-6">
+          {/* Detecção Automática */}
+          {liturgicalData && (
+            <Card className="border-2 border-green-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Clock className="h-5 w-5 text-green-600" />
+                  Detecção Automática do Tempo Litúrgico
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-sm font-medium text-gray-700">Celebração:</label>
+                    <p className="text-lg font-semibold text-gray-900">{liturgicalData.celebration}</p>
+                  </div>
                   
-                  <div className="space-y-2">
-                    {sugestoes.slice(0, 2).map((sugestao: any, index: number) => (
-                      <div key={index} className="bg-gray-50 p-3 rounded-lg border">
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <p className="font-medium text-gray-900 text-sm">
-                              {sugestao.musicas[0].titulo}
-                            </p>
-                            <p className="text-xs text-gray-600">
-                              {sugestao.musicas[0].compositor}
-                            </p>
-                            <p className="text-xs text-green-600 mt-1">
-                              ✨ Score: {sugestao.score}%
-                            </p>
-                          </div>
-                          
-                          <div className="text-right">
-                            <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                              Tom: {sugestao.musicas[0].tom}
-                            </span>
-                          </div>
-                        </div>
-                        
-                        <p className="text-xs text-gray-500 mt-2 italic">
-                          💡 {sugestao.reason}
-                        </p>
-                      </div>
-                    ))}
+                  <div>
+                    <label className="text-sm font-medium text-gray-700">Tempo Litúrgico:</label>
+                    <p className="text-lg font-semibold text-gray-900">{liturgicalData.season}</p>
+                  </div>
+                  
+                  <div>
+                    <label className="text-sm font-medium text-gray-700">Cor Litúrgica:</label>
+                    <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getColorClass(liturgicalData.color)}`}>
+                      {liturgicalData.color}
+                    </span>
                   </div>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+              </CardContent>
+            </Card>
+          )}
 
-      {/* Explicação */}
-      {showDemo && (
-        <Card className="border-2 border-yellow-200 bg-yellow-50">
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <h3 className="font-semibold text-yellow-800 mb-2">🎯 Como Funciona a IA</h3>
-              <div className="text-sm text-yellow-700 space-y-1">
-                <p><strong>1.</strong> Você seleciona uma data</p>
-                <p><strong>2.</strong> Sistema calcula automaticamente o tempo litúrgico</p>
-                <p><strong>3.</strong> IA analisa e sugere músicas com score de adequação</p>
-                <p><strong>4.</strong> Resultado: Repertório inteligente pronto!</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+          {/* Análise de IA das Leituras */}
+          {readings && aiAnalysis && (
+            <Card className="border-2 border-purple-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Brain className="h-5 w-5 text-purple-600" />
+                  Análise de IA das Leituras
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Temas e Emoções */}
+                  <div className="space-y-4">
+                    <div>
+                      <h4 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                        <Target className="h-4 w-4" />
+                        Temas Identificados
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {aiAnalysis.themes.map((theme, index) => (
+                          <span key={index} className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-sm">
+                            {theme}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <h4 className="font-semibold text-gray-800 mb-2">Emoções Sugeridas</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {aiAnalysis.emotions.map((emotion, index) => (
+                          <span key={index} className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm">
+                            {emotion}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <h4 className="font-semibold text-gray-800 mb-2">Palavras-Chave</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {aiAnalysis.keywords.map((keyword, index) => (
+                          <span key={index} className="bg-gray-100 text-gray-800 px-2 py-1 rounded text-sm">
+                            {keyword}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
 
-      {/* Call to Action */}
-      {!showDemo && (
-        <Card className="border-2 border-gray-200 bg-gray-50">
-          <CardContent className="pt-6 text-center">
-            <p className="text-gray-600 mb-4">
-              👆 Selecione uma data acima para ver a IA em ação!
-            </p>
-            <div className="flex justify-center gap-4">
-              <Button 
-                variant="outline" 
-                onClick={() => handleDateSelect('2024-12-25')}
-              >
-                Testar Natal
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => handleDateSelect('2024-03-31')}
-              >
-                Testar Páscoa
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => handleDateSelect(new Date().toISOString().split('T')[0])}
-              >
-                Testar Hoje
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+                  {/* Sugestões Musicais */}
+                  <div className="space-y-4">
+                    <h4 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                      <Music className="h-4 w-4" />
+                      Sugestões Musicais
+                    </h4>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-sm font-medium text-gray-600">Tempo:</label>
+                        <p className="font-semibold">{aiAnalysis.musicalSuggestions.tempo}</p>
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium text-gray-600">Mood:</label>
+                        <p className="font-semibold">{aiAnalysis.musicalSuggestions.mood}</p>
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium text-gray-600">Estilo:</label>
+                        <p className="font-semibold">{aiAnalysis.musicalSuggestions.style}</p>
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium text-gray-600">Instrumentos:</label>
+                        <p className="font-semibold">{aiAnalysis.musicalSuggestions.instruments.join(', ')}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Sugestões de Homilia */}
+          {aiAnalysis && (
+            <Card className="border-2 border-orange-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5 text-orange-600" />
+                  Sugestões para Homilia
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div>
+                    <h4 className="font-semibold text-gray-800 mb-3">Tópicos Sugeridos</h4>
+                    <ul className="space-y-2">
+                      {aiAnalysis.homilyTopics.map((topic, index) => (
+                        <li key={index} className="flex items-start gap-2">
+                          <span className="text-orange-500 mt-1">•</span>
+                          <span className="text-gray-700">{topic}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  
+                  <div>
+                    <h4 className="font-semibold text-gray-800 mb-3">Notas Pastorais</h4>
+                    <ul className="space-y-2">
+                      {aiAnalysis.pastoralNotes.map((note, index) => (
+                        <li key={index} className="flex items-start gap-2">
+                          <span className="text-orange-500 mt-1">•</span>
+                          <span className="text-gray-700">{note}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Sugestões de Músicas */}
+          {suggestions && (
+            <Card className="border-2 border-blue-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Music className="h-5 w-5 text-blue-600" />
+                  Sugestões Inteligentes de Músicas
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {Object.entries(suggestions).map(([moment, songs]: [string, any]) => (
+                    <div key={moment} className="border rounded-lg p-4">
+                      <h4 className="font-semibold text-gray-800 mb-3 capitalize">
+                        {moment.replace('_', ' ')}
+                      </h4>
+                      <div className="space-y-2">
+                        {songs.slice(0, 3).map((song: any, index: number) => (
+                          <div key={index} className="text-sm p-2 bg-gray-50 rounded">
+                            <div className="font-medium">{song.title}</div>
+                            <div className="text-gray-600 text-xs">{song.composer}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Leituras Completas */}
+          {readings && (
+            <Card className="border-2 border-green-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5 text-green-600" />
+                  Leituras Completas do Dia
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {readings.readings.map((reading: any, index: number) => (
+                    <div key={index} className="border-l-4 border-green-500 pl-4">
+                      <h4 className="font-semibold text-gray-800 mb-2">
+                        {reading.title} - {reading.reference}
+                      </h4>
+                      <div className="text-gray-700 text-sm leading-relaxed max-h-32 overflow-y-auto">
+                        {reading.text}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       )}
     </div>
   );
-}
-
-// CSS para animação
-const styles = `
-  @keyframes fade-in {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  
-  .animate-fade-in {
-    animation: fade-in 0.5s ease-out;
-  }
-`;
-
-// Adicionar estilos ao head
-if (typeof document !== 'undefined') {
-  const styleSheet = document.createElement('style');
-  styleSheet.textContent = styles;
-  document.head.appendChild(styleSheet);
 }

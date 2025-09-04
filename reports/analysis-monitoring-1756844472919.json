@@ -1,0 +1,9 @@
+{
+  "stage": "monitoring",
+  "timestamp": "2025-09-02T20:21:12.919Z",
+  "score": 100,
+  "issues": [],
+  "recommendations": [],
+  "approved": true,
+  "threshold": 85
+}

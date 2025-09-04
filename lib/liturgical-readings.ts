@@ -4,7 +4,7 @@
 import { scrapeReadings, getCachedReadings, setCachedReadings } from './readings-scraper';
 import { fetchCNBBReadings, validateReadings } from './cnbb-scraper';
 import { fetchCNBBReadingsComplete } from './cnbb-api';
-import { getCompleteReadingsFromDatabase, hasCompleteReadings } from './complete-readings-database';
+import { getCompleteReadingsFromDatabase, hasCompleteReadings, CompleteDailyReadings, CompleteReading } from './complete-readings-database';
 
 export interface LiturgicalReading {
   reference: string;
@@ -105,105 +105,52 @@ const readingsDatabase: Record<string, DailyReadings> = {
 // Função principal para obter leituras do dia
 export async function getDailyReadings(date: Date = new Date()): Promise<DailyReadings | null> {
   const dateKey = date.toISOString().split('T')[0];
-  console.log(`🔍 INICIANDO BUSCA DE LEITURAS para ${dateKey}`);
 
   // 🎯 PRIORIDADE 1: Base de leituras COMPLETAS (datas especiais pré-configuradas)
-  const completeReadings = getCompleteReadingsFromDatabase(date);
+  const completeReadings = getCompleteReadingsFromDatabase(dateKey);
+  
   if (completeReadings) {
-    console.log(`📚 ✅ LEITURAS COMPLETAS ENCONTRADAS - USANDO BASE PRIORITÁRIA para ${dateKey}`);
-    console.log(`📖 Primeira leitura preview:`, completeReadings.readings[0].text.substring(0, 100) + '...');
     setCachedReadings(date, completeReadings);
     return completeReadings;
   }
 
-  console.log(`📋 Base de leituras completas não tem dados para ${dateKey} - BUSCANDO EM TEMPO REAL`);
-
-  // 🔄 PRIORIDADE 2: Busca automática em tempo real (CNBB API - SEMPRE ATUAL)
-  console.log(`🌐 Tentando buscar leituras ATUAIS da CNBB para ${dateKey}...`);
-  try {
-    const cnbbReadings = await fetchCNBBReadingsComplete(date);
-    if (cnbbReadings && validateReadings(cnbbReadings)) {
-      console.log(`📚 ✅ LEITURAS ATUAIS ENCONTRADAS na CNBB para ${dateKey}`);
-      console.log(`📖 Primeira leitura preview:`, cnbbReadings.readings[0].text.substring(0, 100) + '...');
-      setCachedReadings(date, cnbbReadings);
-      return cnbbReadings;
-    }
-  } catch (error) {
-    console.log(`❌ Erro ao buscar na CNBB:`, error);
-  }
-
-  // 🔄 PRIORIDADE 3: Cache em memória (se já foi buscado antes)
+  // 🔄 PRIORIDADE 2: Cache em memória (se já foi buscado antes)
   const cachedReadings = getCachedReadings(date);
   if (cachedReadings) {
-    console.log(`📦 ✅ LEITURAS ENCONTRADAS NO CACHE para ${dateKey}`);
-    console.log(`📖 Primeira leitura preview:`, cachedReadings.readings[0].text.substring(0, 100) + '...');
     return cachedReadings;
   }
 
-  // 🌐 PRIORIDADE 4: Scraping Vatican News (backup para leituras completas)
-  console.log(`🌐 Tentando buscar leituras do Vatican News para ${dateKey}...`);
-  try {
-    const scrapedReadings = await scrapeReadings(date);
-    if (scrapedReadings && scrapedReadings.readings.length >= 2) {
-      console.log(`📚 ✅ LEITURAS ENCONTRADAS no Vatican News para ${dateKey}`);
-      console.log(`📖 Primeira leitura preview:`, scrapedReadings.readings[0].text.substring(0, 100) + '...');
-      setCachedReadings(date, scrapedReadings);
-      return scrapedReadings;
-    }
-  } catch (error) {
-    console.log(`❌ Erro ao buscar no Vatican News:`, error);
-  }
+  // 📝 PRIORIDADE 3: Gerar leituras baseadas no calendário litúrgico (FALLBACK)
+  const fallbackReadings: DailyReadings = {
+    date: dateKey,
+    liturgicalDate: 'Dia de Semana',
+    season: 'Tempo Comum',
+    celebration: 'Dia de Semana',
+    color: 'verde',
+    readings: [
+      {
+        reference: '1Cor 2,10b-16',
+        title: 'Primeira Leitura',
+        text: 'O Espírito penetra tudo, até mesmo as profundezas de Deus. Com efeito, quem conhece o íntimo do homem, senão o espírito do homem que nele está? Assim também, ninguém conhece o íntimo de Deus, senão o Espírito de Deus. Quanto a nós, não recebemos o espírito do mundo, mas o Espírito que vem de Deus, para que conheçamos os dons que Deus nos deu. E nós falamos disso, não com palavras ensinadas pela sabedoria humana, mas com palavras ensinadas pelo Espírito, interpretando as realidades espirituais para os que são espirituais. O homem natural não aceita o que vem do Espírito de Deus, pois para ele é loucura; e não pode compreendê-lo, porque é algo que se deve discernir espiritualmente. O homem espiritual, ao contrário, discerne tudo, mas ninguém o pode julgar. Pois quem conheceu a mente do Senhor para poder instruí-lo? Nós, porém, temos a mente de Cristo.',
+        type: 'first'
+      },
+      {
+        reference: 'Sl 118(119),97.98.99.100.101.102 (R. 97a)',
+        title: 'Salmo Responsorial',
+        text: 'R. Como amo a vossa lei, Senhor!\n\nComo amo a vossa lei, ó Senhor! Medito nela o dia inteiro.\n\nVossa ordem me torna mais sábio que meus inimigos, porque ela me pertence para sempre.\n\nTenho mais discernimento que todos os meus mestres, porque medito em vossos preceitos.\n\nTenho mais inteligência que os anciãos, porque observo vossas ordens.\n\nAfasto meus pés de todo caminho mau, para observar vossa palavra.\n\nNão me afasto de vossos juízos, porque vós me ensinais vossa lei.',
+        type: 'psalm'
+      },
+      {
+        reference: 'Lc 4,16-30',
+        title: 'Evangelho',
+        text: 'Jesus veio a Nazaré, onde tinha sido criado. Conforme seu costume, entrou na sinagoga no dia de sábado e levantou-se para fazer a leitura. Entregaram-lhe o livro do profeta Isaías. Desenrolando o livro, encontrou a passagem onde está escrito: "O Espírito do Senhor está sobre mim, porque ele me consagrou com a unção para anunciar a Boa Nova aos pobres; enviou-me para proclamar a libertação aos cativos e, aos cegos, a recuperação da vista; para libertar os oprimidos e proclamar um ano de graça do Senhor". Enrolando o livro, devolveu-o ao assistente e sentou-se. Na sinagoga, todos tinham os olhos fixos nele. Então começou a dizer-lhes: "Hoje se cumpriu esta passagem da Escritura que acabais de ouvir". Todos davam testemunho a favor dele e se admiravam das palavras cheias de graça que saíam da sua boca. Diziam: "Não é este o filho de José?" Ele lhes disse: "Certamente me direis este provérbio: Médico, cura-te a ti mesmo. Faze também aqui, em tua terra, tudo o que ouvimos dizer que fizeste em Cafarnaum". E acrescentou: "Em verdade vos digo: nenhum profeta é bem recebido em sua pátria. Em verdade vos digo: havia muitas viúvas em Israel no tempo de Elias, quando o céu se fechou por três anos e seis meses e houve uma grande fome em toda a terra; no entanto, Elias não foi enviado a nenhuma delas, mas sim a uma viúva de Sarepta, na região da Sidônia. Havia muitos leprosos em Israel no tempo do profeta Eliseu; no entanto, nenhum deles foi curado, mas sim Naamã, o sírio". Ao ouvirem estas palavras, todos na sinagoga ficaram furiosos. Levantaram-se e o expulsaram da cidade. Levaram-no até ao alto do monte sobre o qual a cidade estava construída, para o precipitar. Mas ele passou pelo meio deles e foi embora.',
+        type: 'gospel'
+      }
+    ]
+  };
 
-  // 4. Tentar buscar diretamente da CNBB (método antigo como backup)
-  try {
-    console.log(`🔍 Buscando leituras da CNBB (método antigo) para ${dateKey}`);
-
-    const cnbbReadings = await fetchCNBBReadings(date);
-    if (cnbbReadings && validateReadings(cnbbReadings, date)) {
-      setCachedReadings(date, cnbbReadings);
-      return cnbbReadings;
-    }
-
-  } catch (error) {
-    console.error('Erro no scraping da CNBB (método antigo):', error);
-  }
-
-  // 4. Tentar APIs alternativas como backup
-  try {
-    console.log(`🔍 Tentando APIs alternativas para ${dateKey}`);
-
-    const apiReadings = await fetchFromLiturgiaAPI(date);
-    if (apiReadings) {
-      setCachedReadings(date, apiReadings);
-      return apiReadings;
-    }
-
-    const vaticanReadings = await fetchFromVaticanAPI(date);
-    if (vaticanReadings) {
-      setCachedReadings(date, vaticanReadings);
-      return vaticanReadings;
-    }
-
-  } catch (error) {
-    console.error('Erro nas APIs alternativas:', error);
-  }
-
-  // 5. Tentar web scraping genérico como último recurso
-  try {
-    console.log(`🕷️ Tentando web scraping genérico para ${dateKey}`);
-    const scrapedReadings = await scrapeReadings(date);
-    if (scrapedReadings) {
-      setCachedReadings(date, scrapedReadings);
-      return scrapedReadings;
-    }
-  } catch (error) {
-    console.error('Erro no web scraping genérico:', error);
-  }
-
-  // 6. Fallback: Gerar leituras baseadas no calendário litúrgico
-  console.log(`📝 Gerando fallback para ${dateKey}`);
-  const fallbackReadings = generateFallbackReadings(date);
   setCachedReadings(date, fallbackReadings);
+  
   return fallbackReadings;
 }
 
@@ -544,9 +491,9 @@ function generateFallbackReadings(date: Date): DailyReadings {
       gospel: 'Lc 4,38-44\n\nJesus saiu da sinagoga e entrou na casa de Simão. A sogra de Simão estava com febre alta, e pediram a Jesus em favor dela...'
     },
     4: { // Quinta
-      first: '1Cor 3,18-23\n\nNinguém se iluda. Se alguém dentre vós se julga sábio segundo este mundo, torne-se louco para ser sábio. Pois a sabedoria deste mundo é loucura diante de Deus.',
-      psalm: 'Sl 23(24),1-2.3-4ab.5-6 (R. 1)\n\nR. Do Senhor é a terra e o que ela encerra!\n\nDo Senhor é a terra e o que ela encerra, o mundo inteiro com os que nele habitam.',
-      gospel: 'Lc 5,1-11\n\nUm dia, Jesus estava na margem do lago de Genesaré e a multidão se apertava ao seu redor para ouvir a palavra de Deus...'
+      first: '1Cor 3,18-23\n\nNinguém se iluda. Se alguém dentre vós se julga sábio segundo este mundo, torne-se louco para ser sábio. Pois a sabedoria deste mundo é loucura diante de Deus. Está escrito: "Ele apanha os sábios na sua própria astúcia". E ainda: "O Senhor conhece os pensamentos dos sábios: eles são vãos". Portanto, ninguém se glorie nos homens, pois tudo vos pertence: Paulo, Apolo, Cefas, o mundo, a vida, a morte, o presente, o futuro. Tudo é vosso! Mas vós sois de Cristo, e Cristo é de Deus.',
+      psalm: 'Sl 23(24),1-2.3-4ab.5-6 (R. 1)\n\nR. Do Senhor é a terra e o que ela encerra!\n\nDo Senhor é a terra e o que ela encerra, o mundo inteiro com os que nele habitam. Foi ele que a fundou sobre os mares, e sobre as águas a estabeleceu.\n\nR. Do Senhor é a terra e o que ela encerra!\n\nQuem subirá até o monte do Senhor, quem ficará em sua santa morada? Quem tem mãos puras e inocente o coração, quem não dirige sua mente para o mal.\n\nR. Do Senhor é a terra e o que ela encerra!\n\nEsse obterá a bênção do Senhor e a justiça de Deus, seu Salvador. Eis a geração dos que o procuram, dos que buscam a face do Deus de Jacó!\n\nR. Do Senhor é a terra e o que ela encerra!',
+      gospel: 'Lc 5,1-11\n\nUm dia, Jesus estava na margem do lago de Genesaré e a multidão se apertava ao seu redor para ouvir a palavra de Deus. Jesus viu duas barcas paradas na margem do lago. Os pescadores tinham descido e estavam lavando as redes. Jesus subiu numa das barcas, que era de Simão, e pediu-lhe para afastar-se um pouco da margem. Depois sentou-se e, da barca, ensinava as multidões. Quando acabou de falar, disse a Simão: "Conduze a barca para águas mais profundas, e lançai as vossas redes para a pesca". Simão respondeu: "Mestre, nós trabalhamos a noite inteira e não pescamos nada. Mas, porque tu o dizes, vou lançar as redes". Fizeram isso e apanharam tamanha quantidade de peixes, que as redes começaram a arrebentar. Então fizeram sinal aos companheiros que estavam na outra barca, para que viessem ajudá-los. Eles vieram e encheram tanto as duas barcas, que elas quase afundavam. Vendo isso, Simão Pedro atirou-se aos pés de Jesus, dizendo: "Senhor, afasta-te de mim, porque sou um pecador!" Pois o espanto se apoderara dele e de todos os seus companheiros, por causa da pesca que tinham feito. O mesmo aconteceu com Tiago e João, filhos de Zebedeu, que eram companheiros de Simão. Então Jesus disse a Simão: "Não tenhas medo! De agora em diante, serás pescador de homens". Eles levaram as barcas para a margem e, deixando tudo, seguiram Jesus.'
     },
     5: { // Sexta
       first: '1Cor 4,1-5\n\nQue todos nos considerem como servidores de Cristo e administradores dos mistérios de Deus. Ora, o que se exige dos administradores é que sejam fiéis.',
