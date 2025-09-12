@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { createMassPreparationWorkflow } from '@/lib/music-workflow';
 import { getCompleteReadingsFromDatabase } from '@/lib/complete-readings-database';
@@ -65,7 +67,7 @@ const musicians = [
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
+    const searchParams = request.nextUrl.searchParams;
     const date = searchParams.get('date');
 
     if (!date) {

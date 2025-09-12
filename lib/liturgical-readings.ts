@@ -5,7 +5,12 @@ import { scrapeReadings, getCachedReadings, setCachedReadings } from './readings
 import { fetchCNBBReadings, validateReadings } from './cnbb-scraper';
 import { fetchCNBBReadingsComplete } from './cnbb-api';
 import { getCompleteReadingsFromDatabase, hasCompleteReadings, CompleteDailyReadings, CompleteReading } from './complete-readings-database';
+import { getExpandedReadingsFromDatabase } from './expanded-readings-database';
 import { getDynamicReadings, getLiturgicalInfo } from './liturgical-calendar-dynamic';
+import { getSeptemberCorrection } from './september-corrections';
+import { getCNBBRealData } from './cnbb-real-data';
+import { liturgicalCache } from './liturgical-cache';
+import { logger } from './logger';
 
 export interface LiturgicalReading {
   reference: string;
@@ -106,8 +111,122 @@ const readingsDatabase: Record<string, DailyReadings> = {
 // Função principal para obter leituras do dia
 export async function getDailyReadings(date: Date = new Date()): Promise<DailyReadings | null> {
   const dateKey = date.toISOString().split('T')[0];
+  const startTime = Date.now();
 
-  // 🎯 PRIORIDADE 1: Sistema Dinâmico de Calendário Litúrgico
+  logger.info('READINGS', `Buscando leituras para ${dateKey}`);
+
+  // 🎯 PRIORIDADE 1: DADOS REAIS DA CNBB (MÁXIMA PRIORIDADE)
+  const cnbbRealData = getCNBBRealData(dateKey);
+  
+  if (cnbbRealData) {
+    // Converter CNBBDailyReadings para DailyReadings
+    const dailyReadings: DailyReadings = {
+      date: cnbbRealData.date,
+      liturgicalDate: cnbbRealData.liturgicalDate,
+      season: cnbbRealData.season,
+      celebration: cnbbRealData.celebration,
+      color: cnbbRealData.color,
+      readings: cnbbRealData.readings.map(reading => ({
+        reference: reading.reference,
+        title: reading.title,
+        text: reading.text,
+        type: reading.type as 'first' | 'psalm' | 'second' | 'gospel' | 'antiphon'
+      })),
+      saint: (cnbbRealData as any).saint,
+      memorial: (cnbbRealData as any).memorial
+    };
+    
+    liturgicalCache.set(dateKey, dailyReadings);
+    logger.info('READINGS', `Dados reais da CNBB aplicados para ${dateKey}`);
+    return dailyReadings;
+  }
+
+  // 🎯 PRIORIDADE 2: Cache otimizado (DESABILITADO TEMPORARIAMENTE)
+  // const cachedReadings = liturgicalCache.get(dateKey);
+  // if (cachedReadings) {
+  //   logger.info('READINGS', `Cache HIT para ${dateKey}`);
+  //   return cachedReadings;
+  // }
+
+  // 🎯 PRIORIDADE 3: Correções específicas para setembro 2025 (FALLBACK)
+  const septemberCorrection = getSeptemberCorrection(dateKey);
+  
+  if (septemberCorrection) {
+    // Converter CompleteDailyReadings para DailyReadings
+    const dailyReadings: DailyReadings = {
+      date: septemberCorrection.date,
+      liturgicalDate: septemberCorrection.liturgicalDate,
+      season: septemberCorrection.season,
+      celebration: septemberCorrection.celebration,
+      color: septemberCorrection.color,
+      readings: septemberCorrection.readings.map(reading => ({
+        reference: reading.reference,
+        title: reading.title,
+        text: reading.text,
+        type: reading.type as 'first' | 'psalm' | 'second' | 'gospel' | 'antiphon'
+      })),
+      saint: (septemberCorrection as any).saint,
+      memorial: (septemberCorrection as any).memorial
+    };
+    
+    liturgicalCache.set(dateKey, dailyReadings);
+    logger.info('READINGS', `Correção de setembro aplicada para ${dateKey}`);
+    return dailyReadings;
+  }
+
+  // 🎯 PRIORIDADE 3: Base de leituras COMPLETAS (datas especiais pré-configuradas)
+  const completeReadings = getCompleteReadingsFromDatabase(dateKey);
+  
+  if (completeReadings) {
+    // Converter CompleteDailyReadings para DailyReadings
+    const dailyReadings: DailyReadings = {
+      date: completeReadings.date,
+      liturgicalDate: completeReadings.liturgicalDate,
+      season: completeReadings.season,
+      celebration: completeReadings.celebration,
+      color: completeReadings.color,
+      readings: completeReadings.readings.map(reading => ({
+        reference: reading.reference,
+        title: reading.title,
+        text: reading.text,
+        type: reading.type
+      })),
+      saint: completeReadings.saint,
+      memorial: completeReadings.memorial
+    };
+    
+    liturgicalCache.set(dateKey, dailyReadings);
+    logger.info('READINGS', `Leituras completas encontradas para ${dateKey}`);
+    return dailyReadings;
+  }
+
+  // 🎯 PRIORIDADE 2.5: Base de leituras EXPANDIDA (365 dias)
+  const expandedReadings = getExpandedReadingsFromDatabase(dateKey);
+  
+  if (expandedReadings) {
+    // Converter CompleteDailyReadings para DailyReadings
+    const dailyReadings: DailyReadings = {
+      date: expandedReadings.date,
+      liturgicalDate: expandedReadings.liturgicalDate,
+      season: expandedReadings.season,
+      celebration: expandedReadings.celebration,
+      color: expandedReadings.color,
+      readings: expandedReadings.readings.map(reading => ({
+        reference: reading.reference,
+        title: reading.title,
+        text: reading.text,
+        type: reading.type
+      })),
+      saint: expandedReadings.saint,
+      memorial: expandedReadings.memorial
+    };
+    
+    liturgicalCache.set(dateKey, dailyReadings);
+    logger.info('READINGS', `Leituras expandidas encontradas para ${dateKey}`);
+    return dailyReadings;
+  }
+
+  // 🎯 PRIORIDADE 3: Sistema Dinâmico de Calendário Litúrgico (fallback)
   try {
     const dynamicReadings = getDynamicReadings(date);
     
@@ -126,25 +245,16 @@ export async function getDailyReadings(date: Date = new Date()): Promise<DailyRe
       }))
     };
 
-    setCachedReadings(date, dailyReadings);
-    return dailyReadings;
+    // Cachear resultado
+    liturgicalCache.set(dateKey, dailyReadings);
     
+    const duration = Date.now() - startTime;
+    logger.info('READINGS', `Leituras dinâmicas geradas para ${dateKey} em ${duration}ms`);
+    
+    return dailyReadings;
+
   } catch (error) {
-    console.error('Erro no sistema dinâmico:', error);
-  }
-
-  // 🔄 PRIORIDADE 2: Base de leituras COMPLETAS (datas especiais pré-configuradas)
-  const completeReadings = getCompleteReadingsFromDatabase(dateKey);
-  
-  if (completeReadings) {
-    setCachedReadings(date, completeReadings);
-    return completeReadings;
-  }
-
-  // 🔄 PRIORIDADE 3: Cache em memória (se já foi buscado antes)
-  const cachedReadings = getCachedReadings(date);
-  if (cachedReadings) {
-    return cachedReadings;
+    logger.error('READINGS', `Erro no sistema dinâmico para ${dateKey}`, error);
   }
 
   // 📝 PRIORIDADE 4: Fallback com leituras padrão
@@ -176,7 +286,10 @@ export async function getDailyReadings(date: Date = new Date()): Promise<DailyRe
     ]
   };
 
-  setCachedReadings(date, fallbackReadings);
+  liturgicalCache.set(dateKey, fallbackReadings);
+  
+  const duration = Date.now() - startTime;
+  logger.info('READINGS', `Fallback usado para ${dateKey} em ${duration}ms`);
   
   return fallbackReadings;
 }

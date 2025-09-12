@@ -10,12 +10,15 @@ import { useAuth } from '@/contexts/AuthContext'
 import { formatLiturgicalDate, getLiturgicalColor } from '@/lib/utils'
 import { getLiturgicalData, LiturgicalData } from '@/lib/liturgical-calendar'
 import { getCompleteMassSuggestions } from '@/lib/music-suggestions'
-import { uploadFile, validateFile } from '@/lib/upload-service'
 import { AudioPlayer } from '@/components/audio/AudioPlayer'
 import { ReadingsModal } from '@/components/liturgy/ReadingsModal'
+import { NewMassModal } from '@/components/modals/NewMassModal'
+import { UploadModal } from '@/components/modals/UploadModal'
+import { PresentationModal } from '@/components/modals/PresentationModal'
+import { Toast } from '@/components/ui/toast'
 import {
-  Calendar,
-  Music,
+    Calendar,
+    Music,
   Upload,
   Monitor,
   TrendingUp,
@@ -78,119 +81,23 @@ export default function Dashboard() {
   const [showSuggestionsModal, setShowSuggestionsModal] = useState(false)
   const [showReadingsModal, setShowReadingsModal] = useState(false)
 
-  // Estados para formulários
-  const [newMass, setNewMass] = useState({
+  // Estados para dados litúrgicos
+  const [liturgicalData, setLiturgicalData] = useState<LiturgicalData | null>(null)
+  const [suggestions, setSuggestions] = useState<any>(null)
+    const [newMass, setNewMass] = useState({
     title: '',
     date: '',
     time: '',
     liturgicalTime: 'ORDINARY'
   })
 
-  const [uploadFileState, setUploadFileState] = useState<File | null>(null)
-  const [uploadProgress, setUploadProgress] = useState(0)
-  const [isUploading, setIsUploading] = useState(false)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentDate(new Date())
+    }, 60000) // Atualiza a cada minuto
 
-  // Estados para dados litúrgicos
-  const [liturgicalData, setLiturgicalData] = useState<LiturgicalData | null>(null)
-  const [suggestions, setSuggestions] = useState<any>(null)
-
-  // Funções para ações rápidas
-  const handleNewMass = async () => {
-    if (!newMass.date || !newMass.title) {
-      alert('Por favor, preencha os campos obrigatórios')
-      return
-    }
-
-    // Obter dados litúrgicos automaticamente
-    const selectedDate = new Date(newMass.date)
-    const liturgicalInfo = getLiturgicalData(selectedDate)
-
-    // Gerar sugestões de músicas
-    const musicSuggestions = getCompleteMassSuggestions(liturgicalInfo)
-
-    console.log('Nova missa criada:', {
-      ...newMass,
-      liturgicalInfo,
-      suggestions: musicSuggestions
-    })
-
-    // Mostrar sugestões para o usuário
-    setLiturgicalData(liturgicalInfo)
-    setSuggestions(musicSuggestions)
-
-    // Fechar modal atual e abrir modal de sugestões
-    setShowNewMassModal(false)
-
-    // Pequeno delay para melhor UX
-    setTimeout(() => {
-      setShowSuggestionsModal(true)
-      alert(`🧠 IA DETECTOU:\n\n📅 ${liturgicalInfo.celebration}\n🎨 Tempo: ${liturgicalInfo.seasonName}\n🎵 ${Object.keys(musicSuggestions).length} categorias de músicas sugeridas!\n\nVeja o modal que abriu!`)
-    }, 500)
-
-    setNewMass({ title: '', date: '', time: '', liturgicalTime: 'ORDINARY' })
-  }
-
-  const handleUpload = async () => {
-    if (!uploadFileState) {
-      alert('Por favor, selecione um arquivo')
-      return
-    }
-
-    // Validar arquivo
-    const validation = validateFile(uploadFileState)
-    if (!validation.valid) {
-      alert(validation.error)
-      return
-    }
-
-    setIsUploading(true)
-    setUploadProgress(0)
-
-    try {
-      // Simular progresso de upload
-      const progressInterval = setInterval(() => {
-        setUploadProgress(prev => {
-          if (prev >= 90) {
-            clearInterval(progressInterval)
-            return 90
-          }
-          return prev + 10
-        })
-      }, 200)
-
-      // Fazer upload real
-      const result = await uploadFile(uploadFileState)
-
-      clearInterval(progressInterval)
-      setUploadProgress(100)
-
-      if (result.success) {
-        console.log('Upload realizado:', result)
-        alert(`Música "${uploadFileState.name}" enviada com sucesso!`)
-
-        // Aqui você salvaria os metadados no banco de dados
-        // incluindo URL do arquivo, tipo, duração, etc.
-
-      } else {
-        alert(`Erro no upload: ${result.error}`)
-      }
-    } catch (error) {
-      alert('Erro inesperado no upload')
-      console.error('Erro no upload:', error)
-    } finally {
-      setIsUploading(false)
-      setUploadProgress(0)
-      setShowUploadModal(false)
-      setUploadFileState(null)
-    }
-  }
-
-  const handlePresentation = () => {
-    console.log('Iniciando modo apresentação')
-    // Aqui você redirecionaria para a página de apresentação
-    window.open('/apresentacao', '_blank')
-    setShowPresentationModal(false)
-  }
+    return () => clearInterval(timer)
+  }, [])
 
   const handleLiturgyToday = () => {
     const today = new Date()
@@ -201,39 +108,6 @@ export default function Dashboard() {
     // Abrir modal de leituras do dia
     setShowReadingsModal(true)
   }
-
-  // Função para detectar tempo litúrgico automaticamente
-  const handleDateChange = (date: string) => {
-    setNewMass({...newMass, date})
-
-    if (date) {
-      const selectedDate = new Date(date)
-      const liturgicalInfo = getLiturgicalData(selectedDate)
-
-      // Atualizar automaticamente o tempo litúrgico
-      setNewMass(prev => ({
-        ...prev,
-        date,
-        liturgicalTime: liturgicalInfo.season,
-        title: prev.title || liturgicalInfo.celebration
-      }))
-
-      // Feedback imediato para o usuário
-      setTimeout(() => {
-        alert(`🧠 IA DETECTOU AUTOMATICAMENTE:\n\n📅 ${liturgicalInfo.celebration}\n🎨 ${liturgicalInfo.seasonName}\n🎨 Cor: ${liturgicalInfo.color}\n\nAgora clique em "Criar Missa" para ver as sugestões de músicas!`)
-      }, 300)
-
-      console.log('Data selecionada - Tempo litúrgico detectado:', liturgicalInfo)
-    }
-  }
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentDate(new Date())
-    }, 60000) // Atualiza a cada minuto
-
-    return () => clearInterval(timer)
-  }, [])
 
   return (
     <AppLayout>
@@ -260,9 +134,6 @@ export default function Dashboard() {
                   size="lg"
                   className="bg-white text-blue-600 hover:bg-gray-100 text-sm sm:text-base lg:text-lg px-4 sm:px-6 lg:px-8 py-3 sm:py-4"
                   onClick={() => {
-                    const today = new Date().toISOString().split('T')[0];
-                    handleDateChange(today);
-                    setNewMass(prev => ({...prev, title: 'Teste da IA'}));
                     setShowNewMassModal(true);
                   }}
                 >
@@ -281,56 +152,6 @@ export default function Dashboard() {
           </div>
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
-            <div className="bg-white rounded-lg shadow p-4 sm:p-6">
-              <div className="flex items-center">
-                <div className="p-2 bg-blue-100 rounded-lg">
-                  <Music className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600" />
-                </div>
-                <div className="ml-3 sm:ml-4">
-                  <p className="text-xs sm:text-sm font-medium text-gray-600">Total de Músicas</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900">{mockStats.totalSongs}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center">
-                <div className="p-2 bg-green-100 rounded-lg">
-                  <Calendar className="h-6 w-6 text-green-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Missas Planejadas</p>
-                  <p className="text-2xl font-bold text-gray-900">{mockStats.totalMasses}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center">
-                <div className="p-2 bg-purple-100 rounded-lg">
-                  <Clock className="h-6 w-6 text-purple-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Esta Semana</p>
-                  <p className="text-2xl font-bold text-gray-900">{mockStats.thisWeekMasses}</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center">
-                <div className="p-2 bg-orange-100 rounded-lg">
-                  <Users className="h-6 w-6 text-orange-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Usuários Ativos</p>
-                  <p className="text-2xl font-bold text-gray-900">{mockStats.activeUsers}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Recent Masses */}
             <div className="bg-white rounded-lg shadow">
@@ -445,7 +266,9 @@ export default function Dashboard() {
               <Button
                 className="h-20 flex-col space-y-2"
                 variant="outline"
-                onClick={handleLiturgyToday}
+                onClick={() => {
+                  handleLiturgyToday()
+                }}
               >
                 <BookOpen className="h-6 w-6" />
                 <span>📖 Leituras de Hoje</span>
@@ -462,190 +285,34 @@ export default function Dashboard() {
                 <MessageSquare className="h-6 w-6" />
                 <span>🛠️ Recursos Pastorais</span>
               </Button>
-            </div>
-          </div>
+            
+          
       </div>
 
       {/* Modais */}
 
       {/* Modal Nova Missa */}
-      <Modal
+      <NewMassModal
         isOpen={showNewMassModal}
         onClose={() => setShowNewMassModal(false)}
-        title="Nova Missa - IA Litúrgica"
-        size="md"
-      >
-        <div className="space-y-4">
-          {/* Instruções da IA */}
-          <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-            <h4 className="font-medium text-blue-800 mb-2 flex items-center gap-2">
-              🧠 IA Ativa - Como Funciona:
-            </h4>
-            <ol className="text-sm text-blue-700 space-y-1">
-              <li><strong>1.</strong> Selecione uma data → Sistema detecta tempo litúrgico automaticamente</li>
-              <li><strong>2.</strong> Clique "Criar Missa" → IA gera sugestões de músicas inteligentes</li>
-              <li><strong>3.</strong> Veja o modal de sugestões com repertório completo!</li>
-            </ol>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Título da Celebração
-            </label>
-            <Input
-              type="text"
-              placeholder="Ex: 21º Domingo do Tempo Comum"
-              value={newMass.title}
-              onChange={(e) => setNewMass({...newMass, title: e.target.value})}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Data
-              </label>
-              <Input
-                type="date"
-                value={newMass.date}
-                onChange={(e) => handleDateChange(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Horário
-              </label>
-              <Input
-                type="time"
-                value={newMass.time}
-                onChange={(e) => setNewMass({...newMass, time: e.target.value})}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Tempo Litúrgico
-            </label>
-            <Select
-              value={newMass.liturgicalTime}
-              onChange={(e) => setNewMass({...newMass, liturgicalTime: e.target.value})}
-            >
-              <option value="ORDINARY">Tempo Comum</option>
-              <option value="ADVENT">Advento</option>
-              <option value="CHRISTMAS">Natal</option>
-              <option value="LENT">Quaresma</option>
-              <option value="EASTER">Páscoa</option>
-              <option value="SPECIAL">Especial</option>
-            </Select>
-          </div>
-
-          <div className="flex justify-end gap-3 pt-4">
-            <Button variant="outline" onClick={() => setShowNewMassModal(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleNewMass}>
-              Criar Missa
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        setLiturgicalData={setLiturgicalData}
+        setSuggestions={setSuggestions}
+        setShowSuggestionsModal={setShowSuggestionsModal}
+        setNewMass={setNewMass}
+        newMass={newMass}
+      />
 
       {/* Modal Upload Música */}
-      <Modal
+      <UploadModal
         isOpen={showUploadModal}
         onClose={() => setShowUploadModal(false)}
-        title="Upload de Música"
-        size="md"
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Selecionar Arquivo
-            </label>
-            <Input
-              type="file"
-              accept=".pdf,.mp3,.wav,.jpg,.png"
-              onChange={(e) => setUploadFileState(e.target.files?.[0] || null)}
-              disabled={isUploading}
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              Formatos aceitos: PDF (partituras), MP3/WAV (áudios), JPG/PNG (imagens)
-            </p>
-          </div>
-
-          {uploadFileState && (
-            <div className="bg-blue-50 p-3 rounded-lg">
-              <p className="text-sm text-blue-800">
-                <strong>Arquivo selecionado:</strong> {uploadFileState.name}
-              </p>
-              <p className="text-xs text-blue-600">
-                Tamanho: {(uploadFileState.size / 1024 / 1024).toFixed(2)} MB
-              </p>
-              <p className="text-xs text-blue-600">
-                Tipo: {uploadFileState.type}
-              </p>
-            </div>
-          )}
-
-          {isUploading && (
-            <div className="bg-green-50 p-3 rounded-lg">
-              <p className="text-sm text-green-800 mb-2">Enviando arquivo...</p>
-              <div className="w-full bg-green-200 rounded-full h-2">
-                <div
-                  className="bg-green-600 h-2 rounded-full transition-all duration-300"
-                  style={{ width: `${uploadProgress}%` }}
-                ></div>
-              </div>
-              <p className="text-xs text-green-600 mt-1">{uploadProgress}% concluído</p>
-            </div>
-          )}
-
-          <div className="flex justify-end gap-3 pt-4">
-            <Button variant="outline" onClick={() => setShowUploadModal(false)}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleUpload}
-              disabled={!uploadFileState || isUploading}
-            >
-              {isUploading ? 'Enviando...' : 'Fazer Upload'}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      />
 
       {/* Modal Apresentação */}
-      <Modal
+      <PresentationModal
         isOpen={showPresentationModal}
         onClose={() => setShowPresentationModal(false)}
-        title="Modo Apresentação"
-        size="md"
-      >
-        <div className="space-y-4">
-          <p className="text-gray-600">
-            O modo apresentação abrirá uma nova janela otimizada para projeção durante a missa.
-          </p>
-
-          <div className="bg-yellow-50 p-4 rounded-lg">
-            <h4 className="font-medium text-yellow-800 mb-2">Dicas:</h4>
-            <ul className="text-sm text-yellow-700 space-y-1">
-              <li>• Use F11 para tela cheia</li>
-              <li>• Conecte o projetor antes de iniciar</li>
-              <li>• Teste o áudio previamente</li>
-            </ul>
-          </div>
-
-          <div className="flex justify-end gap-3 pt-4">
-            <Button variant="outline" onClick={() => setShowPresentationModal(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handlePresentation}>
-              Iniciar Apresentação
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      />
 
       {/* Modal Sugestões Inteligentes */}
       <Modal
